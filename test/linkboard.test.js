@@ -396,3 +396,89 @@ test('the Android app shares exports, closes sheets with the back button and has
   await page.evaluate(() => back());
   expect(await page.evaluate(() => calls.at(-1)[0])).toBe('minimize');
 });
+
+test('deleting everything leaves no website icon behind, not even a late one', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'allow' });
+  const png = { contentType: 'image/png', body: await readFile('app/icon-192.png') };
+  let release;
+  const late = new Promise((resolve) => (release = resolve));
+  let answered;
+  const done = new Promise((resolve) => (answered = resolve));
+  await context.route('**/apple-touch-icon.png', async (route) => {
+    if (route.request().url().includes('late')) await late;
+    await route.fulfill(png).catch(() => {});
+    if (route.request().url().includes('late')) answered();
+  });
+  const page = await context.newPage();
+  const cachedIcons = () =>
+    page.evaluate(async () => {
+      const found = [];
+      for (const name of await caches.keys()) {
+        for (const { url } of await (await caches.open(name)).keys()) if (url.includes('touch-icon')) found.push(url);
+      }
+      return found;
+    });
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // The first website is the one that hosts Linkboard itself.
+  await page.evaluate((links) => (localStorage.linkboard = JSON.stringify({ links })), [{ url: page.url(), name: 'own' }, site('late')]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(cachedIcons).toEqual(['http://localhost:4173/apple-touch-icon.png']);
+
+  await page.getByRole('button', { name: 'Files and backup' }).click();
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await page.locator('#clear').getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.getByRole('heading', { name: 'Set up your board' })).toBeVisible();
+  release();
+  await done;
+  await page.waitForTimeout(500);
+  expect(await cachedIcons()).toEqual([]);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Set up your board' })).toBeVisible();
+  await context.close();
+});
+
+test('deleting everything also stops undo in other tabs', async ({ page, context }) => {
+  await open(page, ['a', 'b']);
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Edit', exact: true }).click();
+  await other.getByRole('button', { name: 'Remove a' }).click();
+  await expect(other.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Files and backup' }).click();
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await page.locator('#clear').getByRole('button', { name: 'Delete everything' }).click();
+  await expect(other.getByRole('heading', { name: 'Set up your board' })).toBeVisible();
+  await expect(snack(other)).toHaveCount(0);
+});
+
+test('a slow page does not replace the one opened after it', async ({ page }) => {
+  await open(page, ['a']);
+  let release;
+  const late = new Promise((resolve) => (release = resolve));
+  await page.route('**/help.md', async (route) => {
+    await late;
+    await route.continue();
+  });
+  const choose = async (name) => {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name }).click();
+  };
+  await choose('Help');
+  await choose('Statistics');
+  await expect(page.locator('#page-title')).toHaveText('Statistics');
+  const help = page.waitForResponse('**/help.md');
+  release();
+  await (await help).finished();
+  await page.waitForTimeout(200);
+  await expect(page.locator('#page-title')).toHaveText('Statistics');
+});
+
+test('a failed import during setup closes the sheet that would hide the message', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#look')).toBeVisible();
+  await importFile(page, 'broken.json', '{');
+  await expect(snack(page)).toContainText('Could not read broken.json');
+  await expect(page.locator('#look')).toBeHidden();
+});
