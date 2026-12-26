@@ -24,7 +24,8 @@ and the Raspberry Pi. Some Linux formats say `amd64` or `x86_64` for `x64`, and 
 | Windows | `win-<arch>-setup.exe` to install, `win-<arch>.zip` to run without installing |
 | macOS | `mac-<arch>.dmg` or `.zip` |
 | Debian, Ubuntu | `.deb`, install with `sudo apt install ./<file>.deb` |
-| Fedora, openSUSE | `.rpm`, install with `sudo dnf install ./<file>.rpm` |
+| Fedora | `.rpm`, install with `sudo dnf install ./<file>.rpm` |
+| openSUSE | `.rpm`, install with `sudo zypper install --allow-unsigned-rpm ./<file>.rpm` |
 | Other Linux | `.AppImage` or `.tar.gz` |
 | Android 8 or newer | `android.apk` |
 | Your own web server | `web.zip`, or the Docker image below |
@@ -71,7 +72,7 @@ Only `url` is required, and only `http` and `https` links are accepted.
 
 ## Release
 
-Both workflows are started by hand: open Actions, choose **Release** or **Prerelease**, then Run workflow. They test
+Both workflows are started by hand and only run on `main`: open Actions, choose **Release** or **Prerelease**, then Run workflow. They test
 the app, build every package, push the Docker image and publish a GitHub release. Versions come from the git tags:
 `0.0.1`, `0.0.2`, and `0.0.2-beta.1` for prereleases. Notes list the pull requests merged since the last one.
 

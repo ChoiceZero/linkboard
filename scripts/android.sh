@@ -11,7 +11,7 @@ npx cap add android
 res=android/app/src/main/res
 rm -rf "$res"/mipmap-* "$res"/drawable*/splash.png "$res"/drawable*/ic_launcher_*
 cp -r android-res/. "$res"
-# Android only installs an update whose number is higher, and commits only ever add up.
+# Android only installs an update whose number is higher. Releases are built from main only, where commits add up.
 sed -i -E "s/versionCode [0-9]+/versionCode $(git rev-list --count HEAD)/; s/versionName \"[^\"]*\"/versionName \"$version\"/" \
   android/app/build.gradle
 

@@ -45,6 +45,8 @@ function change(next, message) {
 }
 
 addEventListener('storage', (event) => {
+  // Everything was deleted in another tab. Start over, so no undo or restore here brings the links back.
+  if (event.key === KEY && event.newValue === null) return location.reload();
   if (event.key !== null && (!event.key.startsWith(KEY) || event.key === 'linkboard-opens')) return;
   applyLook();
   links = load();
@@ -358,13 +360,14 @@ picker.onchange = async () => {
   const [file] = picker.files;
   if (!file) return;
   try {
+    // Setup would cover the messages below. Its choices are already saved.
+    $('#look').close();
     if (file.size > 20_000_000) return snack(`${file.name} is too large. Linkboard reads files up to 20 MB.`);
     const { links: found, skipped } = parseFile(await file.text(), links.length);
     if (!found.length) return snack(`No web links in ${file.name}`);
     const known = new Set(links.map((link) => link.url));
     const added = found.filter((link) => !known.has(link.url) && known.add(link.url));
     const add = () => change([...links, ...added], `Imported ${count(added.length)}`);
-    $('#look').close();
     if (!links.length && !skipped) return add();
     askImport({ name: file.name, found, added, skipped, add });
   } catch (error) {
@@ -400,14 +403,9 @@ function askImport({ name, found, added, skipped, add }) {
   dialog.showModal();
 }
 
-$('#clear-now').onclick = async () => {
+$('#clear-now').onclick = () => {
   // Other projects can share this address, so touch nothing but Linkboard's own keys.
   for (const key of Object.keys(localStorage)) if (key.startsWith(KEY)) localStorage.removeItem(key);
-  // The app's own files stay cached, otherwise it could not open offline any more.
-  const cache = await globalThis.caches?.open(KEY);
-  for (const request of (await cache?.keys()) ?? []) {
-    if (new URL(request.url).origin !== location.origin) await cache.delete(request);
-  }
   location.reload();
 };
 
@@ -510,7 +508,10 @@ function about() {
   ];
 }
 
-async function openPage({ title, content }) {
+let latestPage;
+async function openPage(wanted) {
+  latestPage = wanted;
+  const { title, content } = wanted;
   let nodes;
   try {
     nodes = await content();
@@ -518,6 +519,7 @@ async function openPage({ title, content }) {
     console.error(error);
     nodes = [el('p', { textContent: 'This page could not load. Connect to the internet and open it again.' })];
   }
+  if (latestPage !== wanted) return;
   $('#page-title').textContent = title;
   $('#page-body').replaceChildren(...nodes);
   if (!page.open) page.showModal();
@@ -587,3 +589,7 @@ const linked = PAGES[location.hash.slice(1)];
 if (linked) openPage(linked);
 // Any saved data means this is not the first visit.
 else if (!Object.keys(localStorage).some((key) => key.startsWith(KEY))) openLook(true);
+// No board, so no icons either. After "Delete everything" this runs once the old page can request no more.
+if (localStorage.getItem(KEY) === null) {
+  navigator.serviceWorker?.ready.then(({ active }) => active.postMessage('delete-icons'));
+}
