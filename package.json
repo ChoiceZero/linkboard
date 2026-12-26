@@ -1,12 +1,82 @@
 {
   "name": "linkboard",
+  "productName": "Linkboard",
+  "version": "0.0.0",
   "private": true,
+  "description": "Your links as a board of shapes, one tap away.",
+  "license": "UNLICENSED",
+  "homepage": "https://choicezero.github.io/linkboard/",
+  "author": {
+    "name": "ChoiceZero",
+    "email": "ChoiceZero@users.noreply.github.com"
+  },
   "type": "module",
+  "main": "desktop/main.js",
   "scripts": {
     "start": "python3 -m http.server 4173 -d app",
-    "test": "playwright test"
+    "test": "playwright test",
+    "desktop": "electron .",
+    "build:desktop": "electron-builder --publish never",
+    "build:android": "bash scripts/android.sh",
+    "version": "node scripts/stamp.js"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
-  }
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
+    "@playwright/test": "^1.66.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.choicezero.linkboard",
+    "files": [
+      "app/**",
+      "desktop/main.js",
+      "!app/sw.js",
+      "!app/auth.html"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop"
+    },
+    "icon": "desktop/icon.png",
+    "artifactName": "linkboard-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "buildUniversalInstaller": false,
+      "artifactName": "linkboard-${version}-${os}-${arch}-setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm",
+        "tar.gz"
+      ],
+      "category": "Utility",
+      "synopsis": "A board for your links",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "desktopName": "linkboard.desktop"
 }
