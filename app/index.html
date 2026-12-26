@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Linkboard</title>
+  <meta name="description" content="Your links as a board of shapes, one tap away.">
+  <meta name="theme-color" content="#f2f8fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1215" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preload" href="google-sans-flex.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1 id="title">Linkboard</h1>
+    <button class="icon" data-do="look" data-icon="look" aria-label="Appearance" title="Appearance"></button>
+  </header>
+
+  <main>
+    <ul id="board" class="intro" aria-label="Links"></ul>
+    <section id="empty" hidden>
+      <div class="cluster" aria-hidden="true">
+        <span data-shape="cookie9" data-color="sky"></span>
+        <span data-shape="arch" data-color="sun"></span>
+        <span data-shape="clover" data-color="orchid"></span>
+        <span data-shape="pill" data-color="leaf"></span>
+        <span data-shape="sunny" data-color="coral"></span>
+      </div>
+      <h2>Put your links on the board</h2>
+      <p>Add them one by one, or bring your bookmarks from any browser.</p>
+      <div class="actions">
+        <button class="filled" data-do="add">Add a link</button>
+        <button class="tonal" data-do="import">Import a file</button>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Board tools">
+    <div class="toolbar">
+      <button id="edit" aria-pressed="false"></button>
+      <button data-do="files" data-icon="backup"><span>Files<span class="wide"> and backup</span></span></button>
+    </div>
+    <button class="fab" data-do="add" data-icon="add" aria-label="Add a link" title="Add a link"></button>
+  </nav>
+
+  <div id="snack"><span role="status"></span><button hidden>Undo</button></div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form method="dialog" novalidate>
+      <div class="dialog-head">
+        <h2 id="editor-title"></h2>
+        <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+      </div>
+      <div class="editor-top">
+        <div id="preview" aria-hidden="true"></div>
+        <div class="fields">
+          <label>Link
+            <input name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+              placeholder="example.com" aria-describedby="url-error">
+          </label>
+          <p id="url-error" role="alert"></p>
+          <label>Name
+            <input name="name" autocomplete="off">
+          </label>
+        </div>
+      </div>
+      <fieldset><legend>Shape</legend><div id="shapes" class="choices"></div></fieldset>
+      <fieldset><legend>Color</legend><div id="colors" class="choices"></div></fieldset>
+      <fieldset><legend>Icon</legend><div id="icons" class="choices"></div></fieldset>
+      <div class="actions">
+        <button type="button" id="remove" class="text danger">Remove</button>
+        <button class="filled" id="save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="look" aria-labelledby="look-title" closedby="any">
+    <div class="dialog-head">
+      <h2 id="look-title">Appearance</h2>
+      <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+    </div>
+    <form>
+      <fieldset><legend>Grid size</legend><div id="sizes" class="choices"></div></fieldset>
+      <fieldset><legend>Colors</legend><div id="themes" class="choices"></div></fieldset>
+    </form>
+  </dialog>
+
+  <dialog id="files" aria-labelledby="files-title" closedby="any">
+    <div class="dialog-head">
+      <h2 id="files-title">Files and backup</h2>
+      <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+    </div>
+    <div class="group">
+      <section>
+        <h3>Import</h3>
+        <p>Adds the links in a Linkboard JSON file, or in the bookmarks file your browser exports.</p>
+        <button class="tonal" data-do="import">Import a file</button>
+      </section>
+      <section>
+        <h3>Export</h3>
+        <p>JSON keeps shapes, colors and icons. The bookmarks file opens in any browser.</p>
+        <div class="actions">
+          <button class="tonal" data-do="export-json">Export JSON</button>
+          <button class="tonal" data-do="export-bookmarks">Export bookmarks</button>
+        </div>
+      </section>
+    </div>
+    <div class="group" id="clouds"></div>
+  </dialog>
+
+  <input type="file" id="picker" accept=".json,.html,.htm,application/json,text/html" hidden>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Linkboard sign-in</title>
+  <p>Signed in. You can close this window.</p>
+  <script>
+    new BroadcastChannel('linkboard-auth').postMessage(location.search);
+    setTimeout(close, 300);
+  </script>
+</html>
