@@ -18,6 +18,7 @@
   <header>
     <h1 id="title">Linkboard</h1>
     <button class="icon" data-do="look" data-icon="look" aria-label="Appearance" title="Appearance"></button>
+    <button class="icon" data-do="menu" data-icon="menu" aria-label="Menu" title="Menu"></button>
   </header>
 
   <main>
@@ -80,13 +81,22 @@
 
   <dialog id="look" aria-labelledby="look-title" closedby="any">
     <div class="dialog-head">
-      <h2 id="look-title">Appearance</h2>
+      <h2 id="look-title"></h2>
       <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
     </div>
+    <p class="setup-only">Choose how it looks, then add your first links. You can change all of this later.</p>
     <form>
       <fieldset><legend>Grid size</legend><div id="sizes" class="choices"></div></fieldset>
       <fieldset><legend>Colors</legend><div id="themes" class="choices"></div></fieldset>
+      <fieldset aria-describedby="icons-hint">
+        <legend>Website icons</legend><div id="site-icons" class="choices"></div>
+        <p id="icons-hint">Loaded from each website on your board. Off shows letters instead.</p>
+      </fieldset>
     </form>
+    <div class="actions setup-only">
+      <button class="tonal" data-do="import">Import bookmarks</button>
+      <button class="filled" data-close>Start</button>
+    </div>
   </dialog>
 
   <dialog id="files" aria-labelledby="files-title" closedby="any">
@@ -110,6 +120,61 @@
       </section>
     </div>
     <div class="group" id="clouds"></div>
+    <div class="group">
+      <section>
+        <h3>Delete</h3>
+        <p>Removes your links, statistics and settings from this device.</p>
+        <button class="tonal danger" data-do="clear">Delete everything</button>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="import" aria-labelledby="import-title">
+    <div class="dialog-head">
+      <h2 id="import-title"></h2>
+      <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+    </div>
+    <p id="import-detail"></p>
+    <div class="actions">
+      <button class="tonal" id="import-replace"></button>
+      <button class="filled" id="import-add"></button>
+    </div>
+  </dialog>
+
+  <dialog id="clear" aria-labelledby="clear-title">
+    <div class="dialog-head">
+      <h2 id="clear-title">Delete everything?</h2>
+      <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+    </div>
+    <p id="clear-detail"></p>
+    <p>Files you exported and cloud backups stay. This cannot be undone.</p>
+    <div class="actions">
+      <button class="tonal" data-do="export-json">Export JSON first</button>
+      <button class="filled destructive" id="clear-now">Delete everything</button>
+    </div>
+  </dialog>
+
+  <dialog id="menu" aria-labelledby="menu-title" closedby="any">
+    <div class="dialog-head">
+      <h2 id="menu-title">Menu</h2>
+      <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+    </div>
+    <div class="menu-items">
+      <button data-page="help" data-icon="help">Help</button>
+      <button data-page="tutorials" data-icon="tutorials">Tutorials</button>
+      <button data-page="statistics" data-icon="statistics">Statistics</button>
+      <button data-do="setup" data-icon="setup">Setup</button>
+      <button data-page="privacy" data-icon="privacy">Privacy</button>
+      <button data-page="about" data-icon="about">About</button>
+    </div>
+  </dialog>
+
+  <dialog id="page" aria-labelledby="page-title" closedby="any">
+    <div class="dialog-head">
+      <h2 id="page-title"></h2>
+      <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+    </div>
+    <article id="page-body"></article>
   </dialog>
 
   <input type="file" id="picker" accept=".json,.html,.htm,application/json,text/html" hidden>

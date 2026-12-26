@@ -3,6 +3,8 @@
 const CACHE = 'linkboard';
 const SHELL = [
   './', 'style.css', 'app.js', 'links.js', 'shapes.js', 'icons.js', 'cloud.js', 'config.js',
+  'dom.js', 'native.js', 'stats.js', 'version.js', 'docs/help.md', 'docs/tutorials.md', 'docs/privacy.md',
+  'licenses/google-sans-flex.txt', 'licenses/material-symbols.txt', 'licenses/capacitor.txt',
   'google-sans-flex.woff2', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest',
 ];
 

@@ -33,6 +33,8 @@ export function cleanLink(raw, position = 0) {
   };
 }
 
+const FORMAT = 1;
+
 /** Reads a Linkboard JSON file or a bookmarks HTML file. Throws if it is neither. */
 export function parseFile(text, offset = 0) {
   let raw;
@@ -41,6 +43,9 @@ export function parseFile(text, offset = 0) {
     raw = [...anchors].map((a) => ({ url: a.getAttribute('href'), name: a.textContent }));
   } else {
     const data = JSON.parse(text);
+    if (data?.formatVersion > FORMAT) {
+      throw Object.assign(new Error('a newer version of Linkboard made this file. Update Linkboard first'), { newer: true });
+    }
     raw = Array.isArray(data) ? data : data?.links;
     if (!Array.isArray(raw)) throw new Error('No list of links in this file');
   }
@@ -48,7 +53,8 @@ export function parseFile(text, offset = 0) {
   return { links, skipped: raw.length - links.length };
 }
 
-export const toJson = (links) => JSON.stringify({ links }, null, 2);
+export const toJson = (links) =>
+  JSON.stringify({ app: 'Linkboard', formatVersion: FORMAT, exportedAt: new Date().toISOString(), links }, null, 2);
 
 const escape = (text) =>
   text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
