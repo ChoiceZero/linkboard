@@ -1,30 +1,16 @@
 import { PROVIDERS } from './cloud.js';
+import { el, markdown, svg } from './dom.js';
 import { ICONS, UI_ICONS } from './icons.js';
 import { COLORS, ICON_NAMES, cleanLink, cleanUrl, parseFile, toBookmarks, toJson } from './links.js';
+import { NATIVE, handleBackButton, saveFile } from './native.js';
 import { SHAPES, installShapes } from './shapes.js';
+import { recordOpen, statistics } from './stats.js';
+import { VERSION } from './version.js';
 
 const KEY = 'linkboard';
 const $ = (selector) => document.querySelector(selector);
 const board = $('#board');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
-function el(tag, props = {}, ...children) {
-  const { data, ...rest } = props;
-  const node = Object.assign(document.createElement(tag), rest);
-  Object.assign(node.dataset, data);
-  node.append(...children);
-  return node;
-}
-
-function svg(path) {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  node.setAttribute('viewBox', '0 -960 960 960');
-  node.setAttribute('aria-hidden', 'true');
-  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  shape.setAttribute('d', path);
-  node.append(shape);
-  return node;
-}
 
 const count = (n) => `${n} ${n === 1 ? 'link' : 'links'}`;
 
@@ -44,7 +30,7 @@ function load() {
 function change(next, message) {
   const before = links;
   try {
-    localStorage.setItem(KEY, toJson(next));
+    localStorage.setItem(KEY, JSON.stringify({ links: next }));
   } catch {
     snack('Not saved. This browser has no storage left for Linkboard.');
     return;
@@ -59,8 +45,8 @@ function change(next, message) {
 }
 
 addEventListener('storage', (event) => {
+  if (event.key !== null && (!event.key.startsWith(KEY) || event.key === 'linkboard-opens')) return;
   applyLook();
-  if (event.key !== KEY && event.key !== null) return;
   links = load();
   render();
 });
@@ -72,7 +58,7 @@ function face(link) {
   const shape = el('span', { className: 'shape', data: { shape: link.shape, color: link.color } });
   if (ICONS[link.icon]) {
     shape.append(svg(ICONS[link.icon]));
-  } else if (link.icon === 'letter' || !link.url) {
+  } else if (link.icon === 'letter' || !link.url || document.documentElement.dataset.icons === 'off') {
     shape.append(letter());
   } else {
     // Ask the site itself, not an icon service, so no third party learns what is on the board.
@@ -118,6 +104,13 @@ function setEditing(on) {
 
 function removeLink(link) {
   change(links.filter((other) => other !== link), `Removed ${link.name}`);
+}
+
+for (const type of ['click', 'auxclick']) {
+  board.addEventListener(type, (event) => {
+    const link = event.target.closest('a');
+    if (link && event.button < 2) recordOpen(link.href, links);
+  });
 }
 
 // Moving tiles
@@ -306,14 +299,16 @@ $('#remove').onclick = () => {
 const LOOK = {
   size: ['medium', 'small', 'large'],
   theme: ['mixed', 'blue', 'teal', 'green', 'amber', 'rose', 'violet'],
+  icons: ['on', 'off'],
 };
 // In a theme, the six tile colors turn into the roles of that theme, in the order of COLORS.
 const ROLES = ['primary', 'soft primary', 'secondary', 'soft secondary', 'tertiary', 'soft tertiary'];
 const look = $('#look form');
 
-choices($('#sizes'), 'size', ['small', 'medium', 'large'], (size) =>
-  el('span', { className: 'word', textContent: size[0].toUpperCase() + size.slice(1) }),
-);
+const word = (value) => el('span', { className: 'word', textContent: value[0].toUpperCase() + value.slice(1) });
+
+choices($('#sizes'), 'size', ['small', 'medium', 'large'], word);
+choices($('#site-icons'), 'icons', LOOK.icons, word);
 choices($('#themes'), 'theme', LOOK.theme, (theme) =>
   el('span', { className: 'swatch theme', data: { shape: 'circle', ...(theme !== 'mixed' && { theme }) } }),
 );
@@ -338,36 +333,82 @@ function applyLook() {
 look.addEventListener('change', ({ target }) => {
   localStorage.setItem(`${KEY}-${target.name}`, target.value);
   applyLook();
+  if (target.name === 'icons') render();
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 
+function openLook(setup) {
+  $('#look').classList.toggle('setup', setup);
+  $('#look-title').textContent = setup ? 'Set up your board' : 'Appearance';
+  $('#look').showModal();
+}
+$('#look').addEventListener('close', () => localStorage.setItem(`${KEY}-setup`, 'done'));
+
 // Files and backup
 
-function download(name, type, text) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  el('a', { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
+const exportFile = (...file) =>
+  saveFile(...file).catch((error) => {
+    console.error(error);
+    $('#files').close();
+    snack('The file could not be saved.');
+  });
 
 const picker = $('#picker');
 picker.onchange = async () => {
   const [file] = picker.files;
   if (!file) return;
   try {
+    if (file.size > 20_000_000) return snack(`${file.name} is too large. Linkboard reads files up to 20 MB.`);
     const { links: found, skipped } = parseFile(await file.text(), links.length);
+    if (!found.length) return snack(`No web links in ${file.name}`);
     const known = new Set(links.map((link) => link.url));
     const added = found.filter((link) => !known.has(link.url) && known.add(link.url));
-    const notes = [];
-    if (found.length > added.length) notes.push(`${found.length - added.length} already on the board`);
-    if (skipped) notes.push(`${skipped} not web links`);
-    const detail = notes.length ? ` (${notes.join(', ')})` : '';
-    if (added.length) change([...links, ...added], `Imported ${count(added.length)}${detail}`);
-    else snack(`No new links in ${file.name}${detail}`);
-  } catch {
-    snack(`Could not read ${file.name}. Choose a Linkboard JSON or a bookmarks HTML file.`);
+    const add = () => change([...links, ...added], `Imported ${count(added.length)}`);
+    $('#look').close();
+    if (!links.length && !skipped) return add();
+    askImport({ name: file.name, found, added, skipped, add });
+  } catch (error) {
+    snack(
+      error.newer
+        ? `${file.name} was not imported: ${error.message}.`
+        : `Could not read ${file.name}. Choose a Linkboard JSON or a bookmarks HTML file.`,
+    );
   } finally {
     picker.value = '';
   }
+};
+
+function askImport({ name, found, added, skipped, add }) {
+  const dialog = $('#import');
+  const same = found.length - added.length;
+  const notes = [`${name} has ${count(found.length)}.`];
+  if (same) notes.push(`${same} of them ${same === 1 ? 'is' : 'are'} already on the board or in the file twice.`);
+  if (skipped) notes.push(`${skipped} other ${skipped === 1 ? 'entry is not a web link and is' : 'entries are not web links and are'} left out.`);
+  $('#import-title').textContent = 'Import links';
+  $('#import-detail').textContent = notes.join(' ');
+  const choose = (button, label, run) => {
+    button.textContent = label;
+    button.onclick = () => {
+      dialog.close();
+      run();
+    };
+  };
+  choose($('#import-add'), `Add ${count(added.length)}`, add);
+  $('#import-add').disabled = !added.length;
+  choose($('#import-replace'), `Replace my ${count(links.length)}`, () => change(found, `Board replaced with ${count(found.length)}`));
+  $('#import-replace').hidden = !links.length;
+  dialog.showModal();
+}
+
+$('#clear-now').onclick = async () => {
+  // Other projects can share this address, so touch nothing but Linkboard's own keys.
+  for (const key of Object.keys(localStorage)) if (key.startsWith(KEY)) localStorage.removeItem(key);
+  // The app's own files stay cached, otherwise it could not open offline any more.
+  const cache = await globalThis.caches?.open(KEY);
+  for (const request of (await cache?.keys()) ?? []) {
+    if (new URL(request.url).origin !== location.origin) await cache.delete(request);
+  }
+  location.reload();
 };
 
 async function backUp(provider) {
@@ -401,7 +442,7 @@ $('#clouds').append(
       el('button', {
         className: 'tonal',
         textContent: text,
-        disabled: !provider.ready,
+        disabled: NATIVE || !provider.ready,
         onclick: () => {
           $('#files').close();
           run(provider);
@@ -412,7 +453,9 @@ $('#clouds').append(
       {},
       el('h3', { textContent: provider.name }),
       el('p', {
-        textContent: provider.ready
+        textContent: NATIVE
+          ? 'Only in the web version. Export a JSON file here instead.'
+          : provider.ready
           ? 'Backing up replaces the last backup. Restoring replaces this board.'
           : 'Not set up. Add a client ID to config.js, as the README explains.',
       }),
@@ -420,6 +463,73 @@ $('#clouds').append(
     );
   }),
 );
+
+// Pages
+
+const page = $('#page');
+const file = async (path) => {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.text();
+};
+const doc = (name) => async () => markdown(await file(`docs/${name}.md`));
+const license = (title, path) => ({ title, content: async () => [el('pre', { textContent: await file(`licenses/${path}.txt`) })] });
+const LICENSES = [
+  license('Google Sans Flex: Open Font License', 'google-sans-flex'),
+  license('Material Symbols: Apache License', 'material-symbols'),
+  license('Capacitor in the Android app: MIT License', 'capacitor'),
+];
+const PAGES = {
+  help: { title: 'Help', content: doc('help') },
+  tutorials: { title: 'Tutorials', content: doc('tutorials') },
+  statistics: { title: 'Statistics', content: () => statistics(links) },
+  privacy: { title: 'Privacy', content: doc('privacy') },
+  about: { title: 'About Linkboard', content: about },
+};
+
+function about() {
+  const copy = el('button', { className: 'tonal', textContent: 'Copy version' });
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(`Linkboard ${VERSION}`).then(
+      () => (copy.textContent = 'Copied'),
+      () => (copy.textContent = 'Not copied: the browser refused'),
+    );
+  };
+  return [
+    el('img', { className: 'app-icon', src: 'icon.svg', alt: '' }),
+    el('p', { textContent: 'Your links as a board of shapes, one tap away.' }),
+    el('p', { textContent: `Version ${VERSION}` }),
+    copy,
+    el('h3', { textContent: 'Licenses' }),
+    el('p', { textContent: 'Linkboard ships with work by others, under these licenses:' }),
+    el(
+      'div',
+      { className: 'licenses' },
+      ...LICENSES.map((item) => el('button', { className: 'tonal', textContent: item.title, onclick: () => openPage(item) })),
+    ),
+  ];
+}
+
+async function openPage({ title, content }) {
+  let nodes;
+  try {
+    nodes = await content();
+  } catch (error) {
+    console.error(error);
+    nodes = [el('p', { textContent: 'This page could not load. Connect to the internet and open it again.' })];
+  }
+  $('#page-title').textContent = title;
+  $('#page-body').replaceChildren(...nodes);
+  if (!page.open) page.showModal();
+  page.scrollTop = 0;
+}
+
+for (const button of document.querySelectorAll('[data-page]')) {
+  button.onclick = () => {
+    $('#menu').close();
+    openPage(PAGES[button.dataset.page]);
+  };
+}
 
 // Snackbar
 
@@ -443,13 +553,23 @@ function snack(message, undo) {
 const actions = {
   add: () => openEditor(null),
   files: () => $('#files').showModal(),
-  look: () => $('#look').showModal(),
+  look: () => openLook(false),
+  menu: () => $('#menu').showModal(),
+  setup: () => {
+    $('#menu').close();
+    openLook(true);
+  },
+  clear: () => {
+    $('#files').close();
+    $('#clear-detail').textContent = `This deletes ${count(links.length)}, your statistics, settings and saved website icons from this device.`;
+    $('#clear').showModal();
+  },
   import: () => {
     $('#files').close();
     picker.click();
   },
-  'export-json': () => download('linkboard.json', 'application/json', toJson(links)),
-  'export-bookmarks': () => download('linkboard-bookmarks.html', 'text/html', toBookmarks(links)),
+  'export-json': () => exportFile('linkboard.json', 'application/json', toJson(links)),
+  'export-bookmarks': () => exportFile('linkboard-bookmarks.html', 'text/html', toBookmarks(links)),
 };
 for (const button of document.querySelectorAll('[data-do]')) button.onclick = actions[button.dataset.do];
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
@@ -459,4 +579,11 @@ $('#edit').onclick = () => setEditing(!editing);
 installShapes();
 applyLook();
 render();
-navigator.serviceWorker?.register('sw.js');
+handleBackButton();
+if (!NATIVE) navigator.serviceWorker?.register('sw.js');
+
+// #privacy and the other page names work as addresses, for example in an app store listing.
+const linked = PAGES[location.hash.slice(1)];
+if (linked) openPage(linked);
+// Any saved data means this is not the first visit.
+else if (!Object.keys(localStorage).some((key) => key.startsWith(KEY))) openLook(true);

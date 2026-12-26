@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
@@ -143,13 +143,14 @@ test('JSON and bookmarks go out and come back', async ({ page }) => {
   const bookmarks = await save('Export bookmarks');
   expect(bookmarks).toMatch(/^<!DOCTYPE NETSCAPE-Bookmark-file-1>/);
 
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => (localStorage.linkboard = '[]'));
   await page.reload();
   await importFile(page, 'linkboard.json', json);
   await expect(snack(page)).toContainText('Imported 2 links');
-  expect(JSON.parse(await page.evaluate(() => localStorage.linkboard))).toEqual(JSON.parse(json));
+  expect(JSON.parse(json)).toMatchObject({ app: 'Linkboard', formatVersion: 1 });
+  expect(JSON.parse(await page.evaluate(() => localStorage.linkboard)).links).toEqual(JSON.parse(json).links);
 
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => (localStorage.linkboard = '[]'));
   await page.reload();
   await importFile(page, 'bookmarks.html', bookmarks);
   await expect.poll(() => names(page)).toEqual(['A & <b>"B"</b>', 'b']);
@@ -168,14 +169,110 @@ test('imports skip duplicates and unsafe links, and reject other files', async (
         <DT><A HREF="place:sort=8">Firefox query</A>
       </DL><p></DL><p>`,
   );
-  await expect(snack(page)).toContainText('Imported 1 link (1 already on the board, 2 not web links)');
+  await expect(page.locator('#import-detail')).toHaveText(
+    'bookmarks.html has 2 links. 1 of them is already on the board or in the file twice. 2 other entries are not web links and are left out.',
+  );
+  await page.getByRole('button', { name: 'Add 1 link' }).click();
+  await expect(snack(page)).toContainText('Imported 1 link');
   await expect(page.locator('#board a').last()).toHaveAttribute('href', 'https://new.test/?x=1&y=2');
   for (const text of ['{"links": 3}', 'hello', 'null']) {
     await page.evaluate(() => document.querySelector('#snack').classList.remove('open'));
     await importFile(page, 'other.json', text);
     await expect(snack(page)).toContainText('Could not read other.json');
   }
+  await importFile(page, 'future.json', '{"formatVersion": 2, "links": [{"url": "https://x.test"}]}');
+  await expect(snack(page)).toContainText('a newer version of Linkboard made this file');
   expect(await names(page)).toEqual(['a', 'New']);
+
+  await importFile(page, 'other.json', '[{"url": "https://b.test", "name": "b"}]');
+  await page.getByRole('button', { name: 'Replace my 2 links' }).click();
+  expect(await names(page)).toEqual(['b']);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect(await names(page)).toEqual(['a', 'New']);
+});
+
+test('setup shows on the first visit only', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Set up your board' })).toBeVisible();
+  await page.getByRole('radio', { name: 'large' }).check();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-size', 'large');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Setup' }).click();
+  await expect(page.getByRole('heading', { name: 'Set up your board' })).toBeVisible();
+});
+
+test('delete everything clears Linkboard and nothing else', async ({ page }) => {
+  await open(page, ['a', 'b']);
+  await page.evaluate(() => Object.assign(localStorage, { 'linkboard-theme': 'blue', 'other-app': 'keep' }));
+  await page.getByRole('button', { name: 'Files and backup' }).click();
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.locator('#clear-detail')).toContainText('This deletes 2 links');
+  await page.locator('#clear').getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.getByRole('heading', { name: 'Set up your board' })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['other-app']);
+});
+
+test('statistics count opened links and forget removed ones', async ({ page, context }) => {
+  await context.route(/\.test\//, (route) => route.fulfill({ body: 'site' }));
+  await open(page, ['a', 'b', 'c']);
+  const openLink = (name, options) =>
+    Promise.all([context.waitForEvent('page'), page.locator('#board a', { hasText: name }).click(options)]).then(([tab]) => tab.close());
+  await openLink('a');
+  await openLink('a', { button: 'middle' });
+  await openLink('b');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  const rows = async (n) => (await page.locator('#page .bars').nth(n).locator('tr').allInnerTexts()).map((row) => row.replace(/\s+/g, ' '));
+  expect((await rows(0)).at(-1)).toMatch(/ 3$/);
+  expect(await rows(1)).toEqual(['a 2', 'b 1']);
+  await expect(page.locator('#page')).toContainText('Never openedcLinks per website');
+
+  await page.evaluate(() => {
+    localStorage.linkboard = JSON.stringify(JSON.parse(localStorage.linkboard).links.slice(1));
+  });
+  await page.reload();
+  await openLink('b');
+  expect(Object.keys(await page.evaluate(() => JSON.parse(localStorage['linkboard-opens']).urls))).toEqual(['https://b.test/']);
+});
+
+test('every page opens, also by address', async ({ page }) => {
+  await open(page, ['a']);
+  for (const [name, content] of [['Help', 'Arrow keys'], ['Tutorials', 'Add your first link'], ['Privacy', 'no analytics'], ['About', 'Version dev']]) {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name }).click();
+    await expect(page.locator('#page-body')).toContainText(content);
+    await expect(page.locator('#page-body')).not.toContainText('**');
+    if (name !== 'About') await page.locator('#page').getByRole('button', { name: 'Close' }).click();
+  }
+  for (const [button, content] of [['Google Sans', 'SIL OPEN FONT LICENSE'], ['Material', 'Apache License'], ['Capacitor', 'Drifty Co']]) {
+    await page.goto('/#about');
+    await page.reload();
+    await page.getByRole('button', { name: button }).click();
+    await expect(page.locator('#page-body')).toContainText(content);
+  }
+});
+
+test('website icons can be turned off', async ({ page }) => {
+  await open(page, ['a']);
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  await page.getByRole('radio', { name: 'off' }).check();
+  const asked = [];
+  page.on('request', (request) => request.url().includes('.test') && asked.push(request.url()));
+  await page.reload();
+  await expect(page.locator('#board .letter')).toHaveText('A');
+  expect(asked).toEqual([]);
+});
+
+test('the service worker caches every file of the app', async () => {
+  const source = await readFile('app/sw.js', 'utf8');
+  const cached = [...source.match(/SHELL = \[([^\]]+)/)[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  const files = (await readdir('app', { recursive: true })).filter((name) => /\.\w+$/.test(name));
+  expect(cached.map((name) => (name === './' ? 'index.html' : name)).sort()).toEqual(
+    files.map((name) => name.replaceAll('\\', '/')).filter((name) => !['auth.html', 'sw.js'].includes(name)).sort(),
+  );
 });
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
@@ -270,4 +367,32 @@ test('the board opens offline', async ({ browser }) => {
   expect(await names(page)).toEqual(['a']);
   expect(await page.evaluate(() => document.fonts.load('1rem "Google Sans Flex"').then((f) => f.length))).toBe(1);
   await context.close();
+});
+
+test('the Android app shares exports, closes sheets with the back button and has no cloud', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.calls = [];
+    const call = (name, result) => async (options) => (calls.push([name, options]), result);
+    window.Capacitor = {
+      Plugins: {
+        Filesystem: { writeFile: call('write', { uri: 'file:///cache/linkboard.json' }) },
+        Share: { share: call('share') },
+        App: { addListener: (_, listener) => (window.back = listener), minimizeApp: call('minimize') },
+      },
+    };
+  });
+  await open(page, ['a']);
+  await page.getByRole('button', { name: 'Files and backup' }).click();
+  await expect(page.locator('#clouds')).toContainText('Only in the web version');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  await expect.poll(() => page.evaluate(() => calls.map(([name]) => name))).toEqual(['write', 'share']);
+  expect(await page.evaluate(() => [calls[0][1].path, JSON.parse(calls[0][1].data).links.length, calls[1][1].files[0]])).toEqual([
+    'linkboard.json',
+    1,
+    'file:///cache/linkboard.json',
+  ]);
+  await page.evaluate(() => back());
+  await expect(page.locator('#files')).toBeHidden();
+  await page.evaluate(() => back());
+  expect(await page.evaluate(() => calls.at(-1)[0])).toBe('minimize');
 });

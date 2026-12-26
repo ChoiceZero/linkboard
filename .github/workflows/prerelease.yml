@@ -1,0 +1,31 @@
+name: Prerelease
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+# The jobs in build-release.yml can only use what is granted here.
+permissions:
+  contents: write
+  pull-requests: read
+  packages: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-prerelease
+
+jobs:
+  prerelease:
+    uses: ./.github/workflows/build-release.yml
+    with:
+      channel: beta
+      bump: ${{ inputs.bump }}
+    secrets:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

@@ -2,21 +2,51 @@
 
 # Linkboard
 
-Your links as a board of Material 3 Expressive shapes, one tap away. Linkboard is a web app you can
-install on Android, iOS and desktop. It opens from its cache, also offline, and keeps your links in the browser.
+Your links as a board of Material 3 Expressive shapes, one tap away. Linkboard runs in the browser, where you can
+install it on any device, and as an app for Windows, macOS, Linux and Android. It works offline and keeps your
+links on your device.
 
 - Add, edit, remove and drag links. Pick a shape, color and icon for each one.
 - Choose the grid size, and mixed colors or a theme built from one hue.
 - Import and export JSON, or the bookmarks HTML file that Chrome, Edge, Firefox, Safari, Brave and Opera use.
-- Back up to Google Drive or OneDrive.
+- Back up to Google Drive or OneDrive (web version only).
+- See which links you open most, and which never. The counts stay on your device.
+
+The app explains itself under Menu: help, tutorials and the [privacy page](app/docs/privacy.md).
+
+## Download
+
+Each release on the Releases page has these files. `x64` fits most PCs, `arm64` fits Apple Silicon Macs, ARM laptops
+and the Raspberry Pi. Some Linux formats say `amd64` or `x86_64` for `x64`, and `aarch64` for `arm64`.
+
+| System | File |
+|---|---|
+| Windows | `win-<arch>-setup.exe` to install, `win-<arch>.zip` to run without installing |
+| macOS | `mac-<arch>.dmg` or `.zip` |
+| Debian, Ubuntu | `.deb`, install with `sudo apt install ./<file>.deb` |
+| Fedora, openSUSE | `.rpm`, install with `sudo dnf install ./<file>.rpm` |
+| Other Linux | `.AppImage` or `.tar.gz` |
+| Android 8 or newer | `android.apk` |
+| Your own web server | `web.zip`, or the Docker image below |
+
+The Windows and macOS apps are not signed with a paid certificate, so both systems warn the first time. On Windows
+choose More info, then Run anyway. On macOS open System Settings, Privacy & Security, and choose Open Anyway.
+
+```sh
+docker run -p 8080:80 ghcr.io/choicezero/linkboard   # http://localhost:8080
+```
 
 ## Run it
 
-There is no build step.
+The web version has no build step. The desktop app (Electron) and the Android app (Capacitor) wrap the same `app` folder.
 
 ```sh
-npm start        # http://localhost:4173
-npm ci && npm test   # browser tests, needs Google Chrome
+npm start                 # web version on http://localhost:4173
+npm ci
+npm test                  # needs Google Chrome
+npm run desktop           # desktop app
+npm run build:desktop     # packages for this system, in dist/
+npm run build:android     # unsigned APK, needs Java 21 and ANDROID_HOME
 ```
 
 The cached version is shown first, so a code change appears on the second reload.
@@ -27,6 +57,7 @@ Only `url` is required, and only `http` and `https` links are accepted.
 
 ```json
 {
+  "formatVersion": 1,
   "links": [
     { "url": "https://github.com", "name": "GitHub", "shape": "cookie9", "color": "sky", "icon": "code" }
   ]
@@ -38,14 +69,18 @@ Only `url` is required, and only `http` and `https` links are accepted.
   secondary, soft secondary, tertiary and soft tertiary, in the order sky, sun, orchid, leaf, coral, ink
 - `icon`: `site` (the website's own icon), `letter`, or a name from `app/icons.js`
 
-## Put it online
+## Release
 
-The CI workflow tests every push and pull request. To publish the `app` folder to GitHub Pages:
+Both workflows are started by hand: open Actions, choose **Release** or **Prerelease**, then Run workflow. They test
+the app, build every package, push the Docker image and publish a GitHub release. Versions come from the git tags:
+`0.0.1`, `0.0.2`, and `0.0.2-beta.1` for prereleases. Notes list the pull requests merged since the last one.
 
-1. In the repository settings, open Pages and set the source to GitHub Actions.
-2. Open Actions, choose CI, and select Run workflow on `main`.
+A stable release also publishes the web version to GitHub Pages. For that, set the source to GitHub Actions under
+Settings, Pages. Private repositories need a paid GitHub plan for Pages. Without it, only that last step fails. Any
+other static host with HTTPS works too: upload the `app` folder.
 
-Any other static host with HTTPS works too: upload the `app` folder.
+The APK is signed with the repository secrets `ANDROID_KEYSTORE` (a PKCS12 keystore as base64) and
+`ANDROID_KEY_PASSWORD`. Android only accepts updates signed with the same key, so never replace it.
 
 ## Turn on cloud backup
 
