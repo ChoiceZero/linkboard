@@ -480,7 +480,7 @@ const LICENSES = [
 const PAGES = {
   help: { title: 'Help', content: doc('help') },
   tutorials: { title: 'Tutorials', content: doc('tutorials') },
-  statistics: { title: 'Statistics', content: () => statistics(links) },
+  statistics: { title: 'Statistics', content: () => statistics(links, face) },
   privacy: { title: 'Privacy', content: doc('privacy') },
   about: { title: 'About Linkboard', content: about },
 };

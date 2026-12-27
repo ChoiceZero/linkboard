@@ -6,7 +6,7 @@ Linkboard has no accounts, no analytics and no ads. Its developer receives none 
 
 - Your links, with their names, shapes, colors and icons.
 - Your choices for grid size, colors and website icons.
-- How often you opened each link, and how many links you opened on each of the last seven days. The statistics page uses this.
+- How often you opened each link, how many links you opened in total and on each of the last seven days, and at which hours of the day. The statistics page uses this.
 - The app itself and the icons of your websites, so that the web version opens fast and offline.
 
 This stays until you delete it. Links that you remove also lose their count the next time you open a link.

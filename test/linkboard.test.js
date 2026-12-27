@@ -225,9 +225,15 @@ test('statistics count opened links and forget removed ones', async ({ page, con
   await openLink('b');
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Statistics' }).click();
-  const rows = async (n) => (await page.locator('#page .bars').nth(n).locator('tr').allInnerTexts()).map((row) => row.replace(/\s+/g, ' '));
-  expect((await rows(0)).at(-1)).toMatch(/ 3$/);
-  expect(await rows(1)).toEqual(['a 2', 'b 1']);
+  const texts = (selector) => page.locator(`#page ${selector}`).allTextContents();
+  expect(await texts('.badge')).toEqual(['3Opened', '3Today', '3Links']);
+  expect((await texts('.week .value')).at(-1)).toBe('3');
+  const hours = await page.locator('#page .hours > div').evaluateAll((all) => all.map((column) => Number(column.title.split(': ')[1])));
+  expect(hours).toHaveLength(24);
+  expect(hours.reduce((a, b) => a + b)).toBe(3);
+  const opened = page.locator('#page .ranking').first();
+  expect(await opened.locator('.name').allTextContents()).toEqual(['a', 'b']);
+  expect(await opened.locator('.value').allTextContents()).toEqual(['2', '1']);
   await expect(page.locator('#page')).toContainText('Never openedcLinks per website');
 
   await page.evaluate(() => {
@@ -235,7 +241,20 @@ test('statistics count opened links and forget removed ones', async ({ page, con
   });
   await page.reload();
   await openLink('b');
-  expect(Object.keys(await page.evaluate(() => JSON.parse(localStorage['linkboard-opens']).urls))).toEqual(['https://b.test/']);
+  const saved = await page.evaluate(() => JSON.parse(localStorage['linkboard-opens']));
+  expect(Object.keys(saved.urls)).toEqual(['https://b.test/']);
+  expect(saved.total).toBe(4);
+});
+
+test('statistics from before hours and totals were counted still show', async ({ page }) => {
+  await open(page, ['a']);
+  await page.evaluate(() => {
+    localStorage['linkboard-opens'] = JSON.stringify({ since: '2026-01-01', urls: { 'https://a.test/': 5 }, days: {} });
+  });
+  await page.goto('/#statistics');
+  await page.reload();
+  await expect(page.locator('#page .badge').first()).toHaveText('5Opened');
+  await expect(page.locator('#page')).toContainText('This chart starts with the next link you open.');
 });
 
 test('every page opens, also by address', async ({ page }) => {
