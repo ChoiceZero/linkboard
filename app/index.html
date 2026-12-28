@@ -18,7 +18,6 @@
   <header>
     <h1 id="title">Linkboard</h1>
     <button id="edit" class="icon" aria-pressed="false"></button>
-    <button class="icon" data-do="look" data-icon="look" aria-label="Appearance" title="Appearance"></button>
     <button class="icon" data-do="menu" data-icon="menu" aria-label="Menu" title="Menu"></button>
   </header>
 
@@ -81,10 +80,10 @@
 
   <dialog id="look" aria-labelledby="look-title" closedby="any">
     <div class="dialog-head">
-      <h2 id="look-title"></h2>
+      <h2 id="look-title">Set up your board</h2>
       <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
     </div>
-    <p class="setup-only">Choose how it looks, then add your first links. You can change all of this later.</p>
+    <p>Choose how it looks, then add your first links. You can change all of this later.</p>
     <form>
       <fieldset><legend>Grid size</legend><div id="sizes" class="choices"></div></fieldset>
       <fieldset><legend>Colors</legend><div id="themes" class="choices"></div></fieldset>
@@ -97,7 +96,7 @@
         <p id="warn-hint">Asks before a link is deleted. Off deletes at once, with ten seconds to undo.</p>
       </fieldset>
     </form>
-    <div class="actions setup-only">
+    <div class="actions">
       <button class="tonal" data-do="import">Import bookmarks</button>
       <button class="filled" data-close>Start</button>
     </div>

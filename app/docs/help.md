@@ -10,7 +10,7 @@ Press **Edit**, the pencil at the top, then:
 
 - Drag a tile to move it. On a touch screen, rest your finger on it for a moment first.
 - Tap a tile to change its link, name, shape, color or icon.
-- Press the cross on a tile to remove it. Linkboard asks first, unless you turn **Delete warning** off under **Appearance**. **Undo** brings it back for ten seconds.
+- Press the cross on a tile to remove it. Linkboard asks first, unless you turn **Delete warning** off under **Setup** in the menu. **Undo** brings it back for ten seconds.
 
 Press **Done** when you are finished.
 
@@ -27,7 +27,7 @@ Export a bookmarks file in your browser, then choose **Files and backup** and **
 
 ## A tile shows a letter instead of an icon
 
-The website has no icon where Linkboard looks for it, you are offline, or website icons are turned off under **Appearance**. Edit the tile to choose one of the built-in icons.
+The website has no icon where Linkboard looks for it, you are offline, or website icons are turned off under **Setup** in the menu. Edit the tile to choose one of the built-in icons.
 
 ## Where your links are stored
 

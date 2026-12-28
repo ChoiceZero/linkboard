@@ -13,7 +13,7 @@ This stays until you delete it. Links that you remove also lose their count the 
 
 ## What is sent, and to whom
 
-- **The websites on your board.** Linkboard asks each one for its icon when the board is shown, so those websites can see your IP address and that something requested their icon. It does not tell them which app or page asked. Turn this off under **Appearance**, **Website icons**.
+- **The websites on your board.** Linkboard asks each one for its icon when the board is shown, so those websites can see your IP address and that something requested their icon. It does not tell them which app or page asked. Turn this off under **Setup** in the menu, **Website icons**.
 - **Google or Microsoft,** only if you press **Back up** or **Restore**. Linkboard then loads their sign-in, and reads or writes one file named linkboard-backup.json with your links. It cannot see your other files. The sign-in is kept in memory and ends when you close the app.
 - **The server that hosts the web version.** Like any website, it sees your IP address when the app loads or checks for a new version. The desktop and Android apps do not contact it.
 

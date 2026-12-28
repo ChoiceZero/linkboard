@@ -19,4 +19,4 @@
 1. Press **Edit**, the pencil at the top. Every tile now sits in its own cell.
 2. Drag your most used links to the top. The other tiles make room.
 3. Press **Done**.
-4. Press the palette button and try the grid sizes and colors. The board behind the sheet changes at once.
+4. Press the menu button, then **Setup**, and try the grid sizes and colors. The board behind the sheet changes at once.

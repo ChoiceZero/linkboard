@@ -14,6 +14,11 @@ async function open(page, sites = []) {
   await page.reload();
 }
 
+async function openSetup(page) {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Setup' }).click();
+}
+
 const importFile = (page, name, text) =>
   page.locator('#picker').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
 
@@ -64,7 +69,7 @@ test('deleting asks first, unless the warning is turned off', async ({ page }) =
   await press('Delete');
   expect(await names(page)).toEqual(['b']);
 
-  await press('Appearance');
+  await openSetup(page);
   await page.locator('#delete-warning').getByRole('radio', { name: 'off' }).check();
   await page.locator('#look').getByRole('button', { name: 'Close' }).click();
   await press('Remove b');
@@ -132,7 +137,7 @@ test('grid size and theme apply at once and survive a reload', async ({ page }) 
     }));
   const before = await seen();
   expect(before.columns).toBe(3);
-  await page.getByRole('button', { name: 'Appearance' }).click();
+  await openSetup(page);
   await page.getByRole('radio', { name: 'large' }).check();
   expect((await seen()).columns).toBe(2);
   await page.getByRole('radio', { name: 'small' }).check();
@@ -143,7 +148,7 @@ test('grid size and theme apply at once and survive a reload', async ({ page }) 
   await page.reload();
   expect(await seen()).toEqual(after);
 
-  await page.getByRole('button', { name: 'Appearance' }).click();
+  await openSetup(page);
   await page.getByRole('radio', { name: 'mixed' }).check();
   await page.getByRole('radio', { name: 'medium' }).check();
   expect(await seen()).toEqual(before);
@@ -300,7 +305,7 @@ test('every page opens, also by address', async ({ page }) => {
 
 test('website icons can be turned off', async ({ page }) => {
   await open(page, ['a']);
-  await page.getByRole('button', { name: 'Appearance' }).click();
+  await openSetup(page);
   await page.locator('#site-icons').getByRole('radio', { name: 'off' }).check();
   const asked = [];
   page.on('request', (request) => request.url().includes('.test') && asked.push(request.url()));
