@@ -93,7 +93,9 @@ function render() {
   $('#empty').hidden = links.length > 0;
   $('#title').textContent = editing ? 'Drag to move, tap to edit' : 'Linkboard';
   const edit = $('#edit');
-  edit.replaceChildren(svg(editing ? UI_ICONS.check : UI_ICONS.edit), editing ? 'Done' : 'Edit');
+  edit.replaceChildren(svg(editing ? UI_ICONS.check : UI_ICONS.edit));
+  edit.title = editing ? 'Done' : 'Edit';
+  edit.setAttribute('aria-label', edit.title);
   edit.setAttribute('aria-pressed', editing);
   edit.disabled = !links.length && !editing;
 }
@@ -105,7 +107,14 @@ function setEditing(on) {
 }
 
 function removeLink(link) {
-  change(links.filter((other) => other !== link), `Removed ${link.name}`);
+  const remove = () => change(links.filter((other) => other !== link), `Removed ${link.name}`);
+  if (document.documentElement.dataset.warn === 'off') return remove();
+  $('#confirm-delete-title').textContent = `Delete ${link.name}?`;
+  $('#delete-now').onclick = () => {
+    $('#confirm-delete').close();
+    remove();
+  };
+  $('#confirm-delete').showModal();
 }
 
 for (const type of ['click', 'auxclick']) {
@@ -302,6 +311,7 @@ const LOOK = {
   size: ['medium', 'small', 'large'],
   theme: ['mixed', 'blue', 'teal', 'green', 'amber', 'rose', 'violet'],
   icons: ['on', 'off'],
+  warn: ['on', 'off'],
 };
 // In a theme, the six tile colors turn into the roles of that theme, in the order of COLORS.
 const ROLES = ['primary', 'soft primary', 'secondary', 'soft secondary', 'tertiary', 'soft tertiary'];
@@ -311,6 +321,7 @@ const word = (value) => el('span', { className: 'word', textContent: value[0].to
 
 choices($('#sizes'), 'size', ['small', 'medium', 'large'], word);
 choices($('#site-icons'), 'icons', LOOK.icons, word);
+choices($('#delete-warning'), 'warn', LOOK.warn, word);
 choices($('#themes'), 'theme', LOOK.theme, (theme) =>
   el('span', { className: 'swatch theme', data: { shape: 'circle', ...(theme !== 'mixed' && { theme }) } }),
 );

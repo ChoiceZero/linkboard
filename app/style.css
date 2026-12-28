@@ -88,6 +88,11 @@ h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
 h1 { font-size: clamp(2.25rem, 1.8rem + 2vw, 3.5rem); font-weight: 700; letter-spacing: -0.03em; padding: 0.5rem 0.5rem 1.5rem; }
 header h1 { flex: 1; }
 header .icon { flex: none; margin-top: 0.4rem; }
+/* No room beside the title on a phone, so the buttons get their own row */
+@media (max-width: 32rem) {
+  header { flex-wrap: wrap; justify-content: flex-end; }
+  header h1 { order: 1; flex-basis: 100%; }
+}
 h2 { font-size: 1.625rem; font-weight: 650; letter-spacing: -0.015em; }
 h3 { font-size: 1.0625rem; font-weight: 600; }
 
@@ -117,7 +122,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .danger { color: var(--danger); }
 .icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; }
 @media (hover: hover) {
-  :is(.icon, .text, .toolbar button:not([aria-pressed='true'])):hover:enabled { background: var(--container-high); }
+  :is(.icon:not([aria-pressed='true']), .text, .toolbar button):hover:enabled { background: var(--container-high); }
   .filled:hover, .tonal:hover:enabled { filter: brightness(1.06); }
 }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -222,7 +227,7 @@ nav {
 nav > * { pointer-events: auto; box-shadow: 0 2px 10px light-dark(#0a2a3338, #0009); }
 .toolbar { display: flex; gap: 0.25rem; padding: 0.5rem; border-radius: 2rem; background: var(--container); }
 .toolbar button { padding-inline: 1rem 1.125rem; }
-.toolbar [aria-pressed='true'] { background: var(--primary); color: var(--on-primary); border-radius: 1rem; }
+#edit[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); border-radius: 1rem; }
 @media (max-width: 26rem) { .wide { display: none; } }
 .fab {
   display: grid;
@@ -336,6 +341,7 @@ legend { margin-bottom: 0.375rem; padding: 0; font-size: 0.9375rem; font-weight:
 #look fieldset:first-child { margin-top: 0; }
 #look form { padding-bottom: 0.5rem; }
 #look p { color: var(--text-soft); font-size: 0.9375rem; }
+#confirm-delete h2 { overflow-wrap: anywhere; }
 #look p.setup-only { margin-bottom: 1.25rem; }
 #look:not(.setup) .setup-only { display: none; }
 #look .actions { justify-content: flex-end; margin-top: 1.25rem; }
