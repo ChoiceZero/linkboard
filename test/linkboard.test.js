@@ -42,10 +42,34 @@ test('add, edit, remove and undo survive a reload', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Remove First' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.locator('#empty')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.reload();
   expect(await names(page)).toEqual(['First']);
+});
+
+test('deleting asks first, unless the warning is turned off', async ({ page }) => {
+  await open(page, ['a', 'b']);
+  const press = (name) => page.getByRole('button', { name, exact: true }).click();
+  await press('Edit');
+  await press('Remove a');
+  await expect(page.getByRole('heading', { name: 'Delete a?' })).toBeVisible();
+  await press('Cancel');
+  expect(await names(page)).toEqual(['a', 'b']);
+
+  // The Remove button in the link's own sheet asks too.
+  await page.getByRole('button', { name: /^Edit a\./ }).click();
+  await press('Remove');
+  await press('Delete');
+  expect(await names(page)).toEqual(['b']);
+
+  await press('Appearance');
+  await page.locator('#delete-warning').getByRole('radio', { name: 'off' }).check();
+  await page.locator('#look').getByRole('button', { name: 'Close' }).click();
+  await press('Remove b');
+  await expect(page.locator('#confirm-delete')).toBeHidden();
+  await expect(page.locator('#empty')).toBeVisible();
 });
 
 test('tiles move by mouse and by keyboard', async ({ page }) => {
@@ -277,7 +301,7 @@ test('every page opens, also by address', async ({ page }) => {
 test('website icons can be turned off', async ({ page }) => {
   await open(page, ['a']);
   await page.getByRole('button', { name: 'Appearance' }).click();
-  await page.getByRole('radio', { name: 'off' }).check();
+  await page.locator('#site-icons').getByRole('radio', { name: 'off' }).check();
   const asked = [];
   page.on('request', (request) => request.url().includes('.test') && asked.push(request.url()));
   await page.reload();
@@ -314,6 +338,7 @@ async function backUpWipeRestore(page, provider) {
   await expect(snack(page)).toContainText(`Backed up 2 links to ${provider}`);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Remove a' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await run('Restore');
   await expect(snack(page)).toContainText(`Restored 2 links from ${provider}`);
   expect(await names(page)).toEqual(['a', 'b']);
@@ -464,6 +489,7 @@ test('deleting everything also stops undo in other tabs', async ({ page, context
   await other.goto('/');
   await other.getByRole('button', { name: 'Edit', exact: true }).click();
   await other.getByRole('button', { name: 'Remove a' }).click();
+  await other.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(other.getByRole('button', { name: 'Undo' })).toBeVisible();
   await page.getByRole('button', { name: 'Files and backup' }).click();
   await page.getByRole('button', { name: 'Delete everything' }).click();

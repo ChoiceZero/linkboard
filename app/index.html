@@ -17,6 +17,7 @@
 <body>
   <header>
     <h1 id="title">Linkboard</h1>
+    <button id="edit" class="icon" aria-pressed="false"></button>
     <button class="icon" data-do="look" data-icon="look" aria-label="Appearance" title="Appearance"></button>
     <button class="icon" data-do="menu" data-icon="menu" aria-label="Menu" title="Menu"></button>
   </header>
@@ -42,7 +43,6 @@
 
   <nav aria-label="Board tools">
     <div class="toolbar">
-      <button id="edit" aria-pressed="false"></button>
       <button data-do="files" data-icon="backup"><span>Files<span class="wide"> and backup</span></span></button>
     </div>
     <button class="fab" data-do="add" data-icon="add" aria-label="Add a link" title="Add a link"></button>
@@ -91,6 +91,10 @@
       <fieldset aria-describedby="icons-hint">
         <legend>Website icons</legend><div id="site-icons" class="choices"></div>
         <p id="icons-hint">Loaded from each website on your board. Off shows letters instead.</p>
+      </fieldset>
+      <fieldset aria-describedby="warn-hint">
+        <legend>Delete warning</legend><div id="delete-warning" class="choices"></div>
+        <p id="warn-hint">Asks before a link is deleted. Off deletes at once, with ten seconds to undo.</p>
       </fieldset>
     </form>
     <div class="actions setup-only">
@@ -151,6 +155,18 @@
     <div class="actions">
       <button class="tonal" data-do="export-json">Export JSON first</button>
       <button class="filled destructive" id="clear-now">Delete everything</button>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-delete" aria-labelledby="confirm-delete-title">
+    <div class="dialog-head">
+      <h2 id="confirm-delete-title"></h2>
+      <button type="button" class="icon" data-close data-icon="close" aria-label="Close"></button>
+    </div>
+    <p><strong>Warning:</strong> after deleting, you can undo for ten seconds only.</p>
+    <div class="actions">
+      <button class="tonal" data-close>Cancel</button>
+      <button class="filled destructive" id="delete-now">Delete</button>
     </div>
   </dialog>
 
