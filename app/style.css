@@ -342,8 +342,7 @@ legend { margin-bottom: 0.375rem; padding: 0; font-size: 0.9375rem; font-weight:
 #look form { padding-bottom: 0.5rem; }
 #look p { color: var(--text-soft); font-size: 0.9375rem; }
 #confirm-delete h2 { overflow-wrap: anywhere; }
-#look p.setup-only { margin-bottom: 1.25rem; }
-#look:not(.setup) .setup-only { display: none; }
+#look > p { margin-bottom: 1.25rem; }
 #look .actions { justify-content: flex-end; margin-top: 1.25rem; }
 
 .word { padding-inline: 0.875rem; font-size: 0.9375rem; font-weight: 600; }

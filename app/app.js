@@ -305,7 +305,7 @@ $('#remove').onclick = () => {
   removeLink(current);
 };
 
-// Appearance: kept per device, so it is not part of exports and backups
+// Setup choices: kept per device, so it is not part of exports and backups
 
 const LOOK = {
   size: ['medium', 'small', 'large'],
@@ -350,11 +350,7 @@ look.addEventListener('change', ({ target }) => {
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 
-function openLook(setup) {
-  $('#look').classList.toggle('setup', setup);
-  $('#look-title').textContent = setup ? 'Set up your board' : 'Appearance';
-  $('#look').showModal();
-}
+const openSetup = () => $('#look').showModal();
 $('#look').addEventListener('close', () => localStorage.setItem(`${KEY}-setup`, 'done'));
 
 // Files and backup
@@ -566,11 +562,10 @@ function snack(message, undo) {
 const actions = {
   add: () => openEditor(null),
   files: () => $('#files').showModal(),
-  look: () => openLook(false),
   menu: () => $('#menu').showModal(),
   setup: () => {
     $('#menu').close();
-    openLook(true);
+    openSetup();
   },
   clear: () => {
     $('#files').close();
@@ -599,7 +594,7 @@ if (!NATIVE) navigator.serviceWorker?.register('sw.js');
 const linked = PAGES[location.hash.slice(1)];
 if (linked) openPage(linked);
 // Any saved data means this is not the first visit.
-else if (!Object.keys(localStorage).some((key) => key.startsWith(KEY))) openLook(true);
+else if (!Object.keys(localStorage).some((key) => key.startsWith(KEY))) openSetup();
 // No board, so no icons either. After "Delete everything" this runs once the old page can request no more.
 if (localStorage.getItem(KEY) === null) {
   navigator.serviceWorker?.ready.then(({ active }) => active.postMessage('delete-icons'));
