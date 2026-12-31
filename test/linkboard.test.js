@@ -532,3 +532,80 @@ test('a failed import during setup closes the sheet that would hide the message'
   await expect(snack(page)).toContainText('Could not read broken.json');
   await expect(page.locator('#look')).toBeHidden();
 });
+
+test('a change in another tab is not lost by undo, delete, edit or a drag here', async ({ page, context }) => {
+  await open(page, ['a', 'b', 'c']);
+  const other = await context.newPage();
+  await other.goto('/');
+  await page.bringToFront();
+  // Written the way another tab of Linkboard would write it.
+  const addElsewhere = async (name) => {
+    await other.evaluate((link) => {
+      const { links } = JSON.parse(localStorage.linkboard);
+      localStorage.linkboard = JSON.stringify({ links: [...links, link] });
+    }, site(name));
+    await expect(page.locator('#board .label').last()).toHaveText(name);
+  };
+  const press = (name) => page.getByRole('button', { name, exact: true }).click();
+  await press('Edit');
+  await press('Remove a');
+  await press('Delete');
+  await expect(snack(page)).toContainText('Removed a');
+  await addElsewhere('d');
+  await expect(snack(page)).toHaveCount(0);
+
+  await press('Remove b');
+  await addElsewhere('e');
+  await press('Delete');
+  expect(await names(page)).toEqual(['c', 'd', 'e']);
+
+  await page.getByRole('button', { name: /^Edit c\./ }).click();
+  await addElsewhere('f');
+  await page.getByLabel('Name').fill('C');
+  await press('Save');
+  expect(await names(page)).toEqual(['C', 'd', 'e', 'f']);
+
+  const [from, to] = [await page.locator('#board li').nth(0).boundingBox(), await page.locator('#board li').nth(2).boundingBox()];
+  await page.mouse.move(from.x + 60, from.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 50, to.y + 50, { steps: 12 });
+  await expect(page.locator('.ghost')).toBeVisible();
+  await addElsewhere('g');
+  await page.mouse.up();
+  await expect(page.locator('.ghost')).toHaveCount(0);
+  expect(await names(page)).toEqual(['C', 'd', 'e', 'f', 'g']);
+});
+
+test('a failed export before deleting everything says so', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fail = async () => {
+      throw new Error('disk full');
+    };
+    window.Capacitor = { Plugins: { Filesystem: { writeFile: fail }, App: { addListener() {} } } };
+  });
+  await open(page, ['a']);
+  await page.getByRole('button', { name: 'Files and backup' }).click();
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await page.getByRole('button', { name: 'Export JSON first' }).click();
+  await expect(snack(page)).toContainText('The file could not be saved');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('copying the version says so when the browser has no clipboard', async ({ page }) => {
+  // Browsers offer none on http addresses, such as the Docker image in a home network.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await open(page, ['a']);
+  await page.goto('/#about');
+  await page.reload();
+  await page.getByRole('button', { name: 'Copy version' }).click();
+  await expect(page.getByRole('button', { name: /^Not copied/ })).toBeVisible();
+});
+
+test('a long board asks only the websites near the screen for icons', async ({ page }) => {
+  const asked = new Set();
+  page.on('request', (request) => request.url().includes('.test') && asked.add(new URL(request.url()).hostname));
+  await open(page, Array.from({ length: 1000 }, (_, i) => `s${i}`));
+  await page.waitForLoadState('networkidle');
+  expect(asked.size).toBeGreaterThan(0);
+  expect(asked.size).toBeLessThan(500);
+});
