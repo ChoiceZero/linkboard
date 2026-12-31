@@ -51,7 +51,15 @@ addEventListener('storage', (event) => {
   applyLook();
   links = load();
   render();
+  // Undo here would also throw away what the other tab changed.
+  if (event.key === KEY) $('#snack').classList.remove('open');
 });
+
+/** Another tab may have replaced the list with equal copies since `link` was picked. -1 when it is gone. */
+function position(link) {
+  const at = links.indexOf(link);
+  return at < 0 ? links.findIndex((other) => JSON.stringify(other) === JSON.stringify(link)) : at;
+}
 
 // Board
 
@@ -65,7 +73,7 @@ function face(link) {
   } else {
     // Ask the site itself, not an icon service, so no third party learns what is on the board.
     const sources = ['/apple-touch-icon.png', '/favicon.ico'].map((path) => new URL(path, link.url).href);
-    const img = el('img', { alt: '', draggable: false, referrerPolicy: 'no-referrer' });
+    const img = el('img', { alt: '', loading: 'lazy', draggable: false, referrerPolicy: 'no-referrer' });
     img.onerror = () => (sources.length ? (img.src = sources.shift()) : img.replaceWith(letter()));
     img.src = sources.shift();
     shape.append(img);
@@ -88,6 +96,10 @@ function tile(link) {
 }
 
 function render() {
+  // The tiles are replaced, so a drag of an old one would bring back the old list.
+  cancelPress();
+  drag?.ghost.remove();
+  drag = null;
   board.replaceChildren(...links.map(tile));
   board.classList.toggle('editing', editing);
   $('#empty').hidden = links.length > 0;
@@ -107,7 +119,11 @@ function setEditing(on) {
 }
 
 function removeLink(link) {
-  const remove = () => change(links.filter((other) => other !== link), `Removed ${link.name}`);
+  const remove = () => {
+    const at = position(link);
+    if (at < 0) return snack(`${link.name} was already changed or removed in another tab`);
+    change(links.toSpliced(at, 1), `Removed ${link.name}`);
+  };
   if (document.documentElement.dataset.warn === 'off') return remove();
   $('#confirm-delete-title').textContent = `Delete ${link.name}?`;
   $('#delete-now').onclick = () => {
@@ -296,8 +312,8 @@ form.addEventListener('submit', (event) => {
     return;
   }
   const link = cleanLink(values);
-  // Another tab may have replaced the list meanwhile. Then the edited link is added, not lost.
-  const at = links.indexOf(current);
+  // If another tab changed or removed it meanwhile, the edited link is added, not lost.
+  const at = position(current);
   change(at < 0 ? [...links, link] : links.with(at, link));
 });
 $('#remove').onclick = () => {
@@ -358,7 +374,8 @@ $('#look').addEventListener('close', () => localStorage.setItem(`${KEY}-setup`, 
 const exportFile = (...file) =>
   saveFile(...file).catch((error) => {
     console.error(error);
-    $('#files').close();
+    // The open sheet would cover the message, and "Delete everything" is one of them.
+    document.querySelector('dialog[open]')?.close();
     snack('The file could not be saved.');
   });
 
@@ -495,10 +512,12 @@ const PAGES = {
 function about() {
   const copy = el('button', { className: 'tonal', textContent: 'Copy version' });
   copy.onclick = async () => {
-    await navigator.clipboard.writeText(`Linkboard ${VERSION}`).then(
-      () => (copy.textContent = 'Copied'),
-      () => (copy.textContent = 'Not copied: the browser refused'),
-    );
+    try {
+      await navigator.clipboard.writeText(`Linkboard ${VERSION}`);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = 'Not copied: the browser refused';
+    }
   };
   return [
     el('img', { className: 'app-icon', src: 'icon.svg', alt: '' }),
